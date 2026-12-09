@@ -23,15 +23,27 @@ export function makeApi(store) {
   const keys = async prefix => (await store.list({ prefix })).blobs.map(b => b.key);
   const admin = b => { if (!verify(b.token, "admin")) throw new Err("Please log in again.", 401); };
   const student = b => { const p = verify(b.token, "student"); if (!p) throw new Err("Session expired. Please log in again.", 401); return p; };
-  const metaOf = ex => ({ examId: ex.id, tag: ex.tag, title: ex.title, duration: ex.duration, correct: ex.correct, negative: ex.negative, n: ex.key.length, pages: ex.pdfPages });
-  const cleanAns = (ans, n) => { const o = {}; Object.keys(ans || {}).forEach(k => { const i = +k, v = ans[k]; if (Number.isInteger(i) && i >= 0 && i < n && [0, 1, 2, 3].includes(v)) o[i] = v; }); return o; };
+  // Each question is either multiple choice (key "A"-"D") or integer type (types[i] === "I", key is a number such as "12", "-3" or "2.5")
+  const isInt = (ex, i) => (ex.types || [])[i] === "I";
+  const intMarks = ex => ({ mi: ex.intCorrect ?? ex.correct, ngi: ex.intNegative ?? ex.negative });
+  const metaOf = ex => ({ examId: ex.id, tag: ex.tag, title: ex.title, duration: ex.duration, correct: ex.correct, negative: ex.negative, ...intMarks(ex), n: ex.key.length, pages: ex.pdfPages, types: ex.key.map((_, i) => isInt(ex, i) ? "I" : "M") });
+  const NUM = /^-?\d{1,7}(\.\d{1,4})?$/;
+  const cleanAns = (ans, ex) => { const o = {}, n = ex.key.length; Object.keys(ans || {}).forEach(k => { const i = +k, v = ans[k]; if (!Number.isInteger(i) || i < 0 || i >= n) return;
+    if (isInt(ex, i)) { const t = String(v ?? "").trim(); if (NUM.test(t)) o[i] = t; } else if ([0, 1, 2, 3].includes(v)) o[i] = v; }); return o; };
+  const snapOf = ex => { const { mi, ngi } = intMarks(ex); return [ex.correct, ex.negative, ex.duration, ex.key.length, mi, ngi, ex.key.map((_, i) => isInt(ex, i) ? "I" : "M").join("")].join("|"); };
 
   async function score(ex, sess, ans, auto) {
-    let c = 0, w = 0, b = 0;
-    ex.key.forEach((k, i) => { const a = ans[i]; if (a === undefined) b++; else if ("ABCD"[a] === k) c++; else w++; });
-    const total = f2(ex.key.length * sess.m), sc = f2(c * sess.m - w * sess.ng);
+    let c = 0, w = 0, b = 0, gained = 0, lost = 0, total = 0;
+    const mi = sess.mi ?? sess.m, ngi = sess.ngi ?? sess.ng;
+    ex.key.forEach((k, i) => {
+      const a = ans[i], int = isInt(ex, i), m = int ? mi : sess.m, ng = int ? ngi : sess.ng; total += m;
+      if (a === undefined || a === "") { b++; return; }
+      const ok = int ? (k !== null && k !== "" && Math.abs(parseFloat(a) - parseFloat(k)) < 1e-9) : "ABCD"[a] === k;
+      if (ok) { c++; gained += m; } else { w++; lost += ng; }
+    });
+    total = f2(total); const sc = f2(gained - lost);
     const r = { id: "R" + Date.now() + "-" + Math.random().toString(36).slice(2, 6), exam_id: ex.id, tag: ex.tag, student_id: sess.sid, name: sess.name, class_grade: sess.cls,
-      score: sc, total, gained: f2(c * sess.m), lost: f2(w * sess.ng), correct: c, wrong: w, blank: b, percent: total ? Math.max(0, Math.round(sc / total * 1000) / 10) : 0,
+      score: sc, total, gained: f2(gained), lost: f2(lost), correct: c, wrong: w, blank: b, percent: total ? Math.max(0, Math.round(sc / total * 1000) / 10) : 0,
       time_taken: Math.round((Math.min(Date.now(), sess.end) - sess.start) / 1000), submitted_at: new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }), auto: !!auto };
     await S(`res:${ex.id}:${enc(sess.sid)}`, r); await store.delete(`sess:${enc(sess.sid)}`);
     return r;
@@ -109,15 +121,15 @@ export function makeApi(store) {
       if (await J(`res:${ex.id}:${enc(p.sid)}`)) throw new Err("You have already submitted this test.");
       let sess = await J(`sess:${enc(p.sid)}`);
       if (!(sess && sess.examId === ex.id)) {
-        if (b.snap && b.snap !== [ex.correct, ex.negative, ex.duration, ex.key.length].join("|")) return { changed: true, meta: metaOf(ex) };
-        const now = Date.now(); sess = { examId: ex.id, sid: p.sid, name: p.name, cls: p.cls, start: now, end: now + ex.duration * 60000, m: ex.correct, ng: ex.negative, ans: {} }; await S(`sess:${enc(p.sid)}`, sess);
+        if (b.snap && b.snap !== snapOf(ex)) return { changed: true, meta: metaOf(ex) };
+        const now = Date.now(); sess = { examId: ex.id, sid: p.sid, name: p.name, cls: p.cls, start: now, end: now + ex.duration * 60000, m: ex.correct, ng: ex.negative, ...intMarks(ex), ans: {} }; await S(`sess:${enc(p.sid)}`, sess);
       }
       return { remaining: sess.end - Date.now(), ans: sess.ans };
     },
     async studentSave(b) {
       const p = student(b), sess = await J(`sess:${enc(p.sid)}`); if (!sess) throw new Err("No active test.");
       if (Date.now() > sess.end + GRACE) return { expired: true };
-      const ex = (await J("exams", {}))[p.tag]; sess.ans = cleanAns(b.ans, ex.key.length); await S(`sess:${enc(p.sid)}`, sess); return {};
+      const ex = (await J("exams", {}))[p.tag]; sess.ans = cleanAns(b.ans, ex); await S(`sess:${enc(p.sid)}`, sess); return {};
     },
     async studentPdf(b) {
       const p = student(b), ex = (await J("exams", {}))[p.tag], sess = await J(`sess:${enc(p.sid)}`);
@@ -128,7 +140,7 @@ export function makeApi(store) {
       const p = student(b), ex = (await J("exams", {}))[p.tag]; if (!ex) throw new Err("Exam not found.");
       const done = await J(`res:${ex.id}:${enc(p.sid)}`); if (done) return { result: done };
       const sess = await J(`sess:${enc(p.sid)}`); if (!sess || sess.examId !== ex.id) throw new Err("No active test to submit.");
-      const ans = Date.now() <= sess.end + 30000 && b.ans ? cleanAns(b.ans, ex.key.length) : (sess.ans || {});
+      const ans = Date.now() <= sess.end + 30000 && b.ans ? cleanAns(b.ans, ex) : (sess.ans || {});
       return { result: await score(ex, sess, ans, b.auto) };
     },
   };

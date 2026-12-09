@@ -1845,14 +1845,14 @@
         if (r.status === 'done') return xMessage('Test already submitted', 'You have already completed "' + r.title + '". Results are shown on the home page.', r.result);
         if (r.status === 'closed') return xMessage('No exam available', 'There is no exam open right now. Please check with your teacher.');
         const m = r.meta; xTag = m.tag;
-        exam = { id: m.examId, tag: m.tag, title: m.title, duration: m.duration, correct: m.correct, negative: m.negative, key: new Array(m.n).fill(''), pdfPages: m.pages };
+        exam = { id: m.examId, tag: m.tag, title: m.title, duration: m.duration, correct: m.correct, negative: m.negative, mi: m.mi, ngi: m.ngi, types: m.types || [], key: new Array(m.n).fill(''), pdfPages: m.pages };
         if (r.status === 'resume') { xSess = { sid: xStudent.exam_id, end: Date.now() + r.remaining, ans: r.ans || {} }; return xsRun(); }
         xBuildInstr(); X('i-agree').checked = false; X('i-start').disabled = true; showExamView('instr');
     }
     // Instructions are generated from the marks, negative marking, time and paper the admin has set right now
     function xBuildInstr() {
         const n = exam.key.length, m = exam.correct, g = exam.negative, f = v => +v.toFixed(2);
-        xInstrSnap = [m, g, exam.duration, n].join('|');
+        xInstrSnap = [m, g, exam.duration, n, exam.mi, exam.ngi, (exam.types || []).join('')].join('|');
         X('i-title').textContent = exam.title + ' (' + xTag + ')'; X('i-student').textContent = xStudent.student_name + ' (' + xStudent.exam_id + ')';
         const cell = (v, l, c) => `<div class="rounded-lg border border-slate-200 bg-slate-50 p-2"><div class="font-bold ${c || 'text-slate-900'}">${v}</div><div class="text-[10px] text-slate-500">${l}</div></div>`;
         X('i-scheme').innerHTML = cell(n, 'Questions') + cell(exam.duration + ' min', 'Time') + cell(f(n * m), 'Total marks')
@@ -1876,7 +1876,7 @@
         try {
             const r = await api('studentStart', { token: studentToken, snap: xInstrSnap });
             if (r.changed) {
-                const m = r.meta; Object.assign(exam, { title: m.title, duration: m.duration, correct: m.correct, negative: m.negative, key: new Array(m.n).fill(''), pdfPages: m.pages });
+                const m = r.meta; Object.assign(exam, { title: m.title, duration: m.duration, correct: m.correct, negative: m.negative, mi: m.mi, ngi: m.ngi, types: m.types || [], key: new Array(m.n).fill(''), pdfPages: m.pages });
                 xBuildInstr(); X('i-agree').checked = false;
                 return showToast('Instructions updated', 'The marking scheme or time was changed by the admin. Please read the instructions again.', true);
             }
