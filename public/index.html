@@ -79,6 +79,10 @@
         .xbub{width:2rem;height:2rem;border-radius:9999px;border:2px solid #cbd5e1;font-size:.75rem;font-weight:700;color:#475569;background:#fff}
         .xbub:hover{border-color:#5eead4}
         .xbub.sel{background:#0d9488;border-color:#0d9488;color:#fff}
+        .xint{width:6.5rem;font-size:.8rem;font-weight:700;padding:.35rem .6rem;border:2px solid #cbd5e1;border-radius:.5rem;background:#fff;color:#334155}
+        .xint:focus{outline:none;border-color:#14b8a6}
+        .xint.sel{border-color:#0d9488;background:#f0fdfa}
+        .xint.bad{border-color:#e11d48;background:#fff1f2}
         .xtab{padding:.5rem 1rem;border-radius:.5rem;font-size:.75rem;font-weight:700;background:#fff;color:#334155;border:1px solid #e2e8f0}
         .xtab.on{background:#0F172A;color:#fff;border-color:#0F172A}
     </style>
@@ -1086,6 +1090,7 @@
                         <h4 class="font-bold text-sm text-slate-900">1. Question paper (PDF)</h4>
                         <input type="file" accept="application/pdf,.pdf" onchange="xaUploadQ(this)" class="text-xs">
                         <p id="x-qinfo" class="text-[11px] text-slate-500"></p>
+                        <div id="x-intinfo" class="hidden text-[11px] text-slate-600 bg-slate-50 border border-slate-200 rounded-lg p-3 flex flex-wrap items-center gap-2"></div>
                     </div>
                     <div class="border border-slate-200 rounded-xl p-4 space-y-2">
                         <h4 class="font-bold text-sm text-slate-900">2. Answer key (PDF)</h4>
@@ -1096,7 +1101,7 @@
                     <div class="border border-slate-200 rounded-xl p-4 space-y-3">
                         <h4 class="font-bold text-sm text-slate-900">3. Check the answer key</h4>
                         <p class="text-[11px] text-slate-500">Compare these with your answer key PDF and correct any mistakes. If the PDF could not be read (for example a scanned image), enter the number of questions and pick each answer.</p>
-                        <div class="flex items-center gap-2"><label class="text-xs font-semibold text-slate-600">Total questions</label><input id="x-nq" type="number" min="1" max="300" class="xin !w-24"><button onclick="xaApplyN()" class="xbtn xbtn-l">Apply</button></div>
+                        <div class="flex items-center gap-2"><label id="x-nqlbl" for="x-nq" class="text-xs font-semibold text-slate-600">Total questions</label><input id="x-nq" type="number" min="1" max="300" class="xin !w-24"><button onclick="xaApplyN()" class="xbtn xbtn-l">Apply</button></div>
                         <div id="x-keygrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2"></div>
                         <p id="x-keystat" class="text-xs"></p>
                     </div>
@@ -1141,7 +1146,7 @@
                     <div class="p-3 border-b border-slate-200">
                         <h4 class="font-bold text-xs text-slate-900">Answer Sheet</h4>
                         <p id="t-count" class="text-[11px] font-semibold text-brand-700"></p>
-                        <p class="text-[11px] text-slate-500">Tap an option to answer. Tap it again to clear.</p>
+                        <p class="text-[11px] text-slate-500">Tap an option to answer. Tap it again to clear.<span id="t-inthint" class="hidden"> For integer type questions, type the number.</span></p>
                     </div>
                     <div id="t-sheet" class="flex-1 overflow-y-auto p-3"></div>
                 </aside>
@@ -1170,6 +1175,35 @@
                 <label class="flex items-center gap-2"><input type="radio" name="xr-which" value="BOTH" checked> Both papers</label>
             </div>
             <div class="flex gap-3"><button onclick="X('xr-modal').classList.add('hidden')" class="xbtn xbtn-l w-full">Cancel</button><button onclick="confirmExamReset()" class="xbtn xbtn-r w-full">Delete &amp; Reset</button></div>
+        </div>
+    </div>
+
+    <!-- Integer type questions dialog (opens after the question paper is uploaded) -->
+    <div id="xi-modal" role="dialog" aria-modal="true" aria-labelledby="xi-title" class="fixed inset-0 z-50 hidden bg-slate-900/60 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
+            <h3 id="xi-title" class="text-lg font-bold text-slate-900"></h3>
+            <div id="xi-ask" class="space-y-4">
+                <p id="xi-asktext" class="text-xs text-slate-600 leading-relaxed"></p>
+                <div class="flex gap-3"><button id="xi-no" onclick="xiClose()" class="xbtn xbtn-l w-full"></button><button id="xi-yes" onclick="xiForm()" class="xbtn xbtn-g w-full"></button></div>
+            </div>
+            <div id="xi-form" class="hidden space-y-4">
+                <div class="space-y-1">
+                    <label for="xi-file" class="block text-xs font-semibold text-slate-600">Integer type question paper (PDF, up to 4 MB)</label>
+                    <input id="xi-file" type="file" accept="application/pdf,.pdf" class="text-xs">
+                    <p id="xi-fileinfo" class="text-[11px] text-slate-500"></p>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div><label for="xi-n" class="block text-xs font-semibold text-slate-600 mb-1">Number of integer questions</label><input id="xi-n" type="number" min="1" max="100" oninput="xiGrid()" class="xin"></div>
+                    <div><label for="xi-start" class="block text-xs font-semibold text-slate-600 mb-1">First question number in the PDF</label><input id="xi-start" type="number" min="1" max="999" oninput="xiGrid()" class="xin"></div>
+                </div>
+                <div class="space-y-2">
+                    <p class="text-xs font-semibold text-slate-600">Correct answers</p>
+                    <p class="text-[11px] text-slate-500">Type the number for each question, for example 12, -3 or 2.5. The marks and negative marks from Settings apply to these questions too.</p>
+                    <div id="xi-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2"></div>
+                </div>
+                <p id="xi-err" role="alert" class="hidden text-xs text-rose-600"></p>
+                <div class="flex gap-3"><button id="xi-cancel" onclick="xiClose()" class="xbtn xbtn-l w-full">Cancel</button><button id="xi-save" onclick="xiSave()" class="xbtn xbtn-g w-full">Save Integer Questions</button></div>
+            </div>
         </div>
     </div>
 
@@ -1716,7 +1750,7 @@
         const n = exam.key.length, m = parseFloat(X('x-correct').value), g = parseFloat(X('x-negative').value), f = v => +v.toFixed(2);
         if (!(m > 0) || !(g >= 0)) { X('x-totals').innerHTML = 'Enter the marks for each question and the negative marks.'; return; }
         X('x-totals').innerHTML = n
-            ? `<p>Questions in this paper: <b>${n}</b></p>
+            ? `<p>Questions in this paper: <b>${n}</b>${xSplit(exam).ints.length ? ` (${xSplit(exam).mcq.length} multiple-choice + ${xSplit(exam).ints.length} integer type)` : ''}</p>
                <p>Total marks = ${n} questions &times; ${m} = <b>${f(n * m)}</b></p>
                <p>Each correct answer <b class="text-emerald-700">+${m}</b>, each wrong answer <b class="text-rose-600">-${g}</b>, unanswered <b>0</b></p>
                <p>Most that can be lost if every answer is wrong = ${n} &times; ${g} = <b class="text-rose-600">-${f(n * g)}</b></p>`
@@ -1740,21 +1774,34 @@
     // ---------- Admin: question paper PDF + answer key PDF ----------
     const xIsPdf = f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
     function xPdfReady() { if (typeof pdfjsLib === 'undefined') { showToast('PDF reader not loaded', 'Check your internet connection and reload the page.', true); return false; } return true; }
+    // The key lists the multiple-choice questions first, then the integer type questions; types[i] is 'M' or 'I'
+    const xSplit = ex => { const int = i => (ex.types || [])[i] === 'I'; return { mcq: ex.key.filter((_, i) => !int(i)), ints: ex.key.filter((_, i) => int(i)) }; };
+    const xJoin = (ex, mcq, ints) => { ex.key = mcq.concat(ints); ex.types = mcq.map(() => 'M').concat(ints.map(() => 'I')); };
+    // Tidies a typed number ("+5" -> "5", ".5" -> "0.5"); returns '' when it is not a number the server accepts
+    const xNum = v => { const t = String(v ?? '').trim().replace(/^[\u2212\u2013]/, '-').replace(/^\+/, '').replace(/^(-?)\./, '$10.').replace(/\.$/, ''); return /^-?\d{1,7}(\.\d{1,4})?$/.test(t) ? t : ''; };
     function xReady(ex) {
         if (!ex.hasPdf) return 'Upload the question paper PDF first.';
-        if (!ex.key.length) return 'Upload the answer key PDF (or enter the number of questions and answers).';
-        const miss = ex.key.reduce((a, k, i) => k ? a : a.concat(i + 1), []);
+        const { mcq, ints } = xSplit(ex);
+        if (!mcq.length) return 'Upload the answer key PDF (or enter the number of questions and answers).';
+        if (ints.length && (!ex.hasIntPdf || ints.some(k => !xNum(k)))) return 'The integer type questions are incomplete. Click Edit next to them.';
+        const miss = mcq.reduce((a, k, i) => k ? a : a.concat(i + 1), []);
         return miss.length ? 'Answer key is missing for Q' + miss.slice(0, 5).join(', Q') + (miss.length > 5 ? ' and ' + (miss.length - 5) + ' more.' : '.') : '';
     }
     function xaRenderFiles() {
         X('x-warn').classList.toggle('hidden', !(xResultsNow().length || Object.values(xSessions).some(s => s.examId === exam.id)));
         X('x-qinfo').innerHTML = exam.hasPdf ? `<span class="text-emerald-700 font-semibold">Uploaded:</span> ${xe(exam.pdfName)} (${exam.pdfPages} pages, ${Math.round(exam.pdfSize / 1024)} KB)` : 'No question paper uploaded yet.';
         X('x-kinfo').innerHTML = exam.keyName ? `Last key file: ${xe(exam.keyName)}` : 'No answer key uploaded yet.';
-        X('x-nq').value = exam.key.length || '';
-        X('x-keygrid').innerHTML = exam.key.map((k, i) => `<label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 border ${k ? 'border-slate-200' : 'border-rose-400 bg-rose-50'} rounded-lg px-2 py-1">Q${i + 1}
+        const { mcq, ints } = xSplit(exam), info = X('x-intinfo');
+        info.classList.toggle('hidden', !exam.hasPdf && !ints.length);
+        info.innerHTML = ints.length
+            ? `<span class="mr-auto"><span class="text-emerald-700 font-semibold">Integer type questions:</span> ${ints.length} added, ${xe(exam.intName)} (${exam.intPages} pages)</span><button onclick="xiOpen(true)" class="font-bold text-brand-700">Edit</button><button onclick="xiRemove()" class="font-bold text-rose-600">Remove</button>`
+            : '<span class="mr-auto">No integer type questions in this paper.</span><button onclick="xiOpen(true)" class="font-bold text-brand-700">Add integer type questions</button>';
+        X('x-nqlbl').textContent = ints.length ? 'Total multiple-choice questions' : 'Total questions';
+        X('x-nq').value = mcq.length || '';
+        X('x-keygrid').innerHTML = mcq.map((k, i) => `<label class="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 border ${k ? 'border-slate-200' : 'border-rose-400 bg-rose-50'} rounded-lg px-2 py-1">Q${i + 1}
             <select onchange="xaSetKey(${i}, this.value)" class="ml-auto bg-transparent text-xs"><option value="">-</option>${['A','B','C','D'].map(c => `<option ${c === k ? 'selected' : ''}>${c}</option>`).join('')}</select></label>`).join('');
         const why = xReady(exam);
-        X('x-keystat').innerHTML = exam.key.length ? (why ? `<span class="text-rose-600">${xe(why)}</span>` : '<span class="text-emerald-700 font-semibold">Paper and key are complete. You can open the exam in Settings.</span>') : '';
+        X('x-keystat').innerHTML = mcq.length ? (why ? `<span class="text-rose-600">${xe(why)}</span>` : '<span class="text-emerald-700 font-semibold">Paper and key are complete. You can open the exam in Settings.</span>') : '';
     }
     async function xaUploadQ(inp) {
         const f = inp.files[0], ex = exam; inp.value = ''; if (!f) return;
@@ -1767,7 +1814,63 @@
             Object.assign(ex, { hasPdf: true, pdfName: f.name, pdfPages: pdf.numPages, pdfSize: f.size }); xSave();
             if (exam === ex) xaRenderFiles();
             showToast('Question paper saved', f.name + ' (' + pdf.numPages + ' pages)');
+            if (exam === ex && xAdmin) xiOpen(false);
         } catch (e) { showToast('Upload failed', e && /server|log in|large|reach/i.test(e.message || '') ? e.message : 'This PDF could not be read or saved.', true); }
+    }
+    // ---------- Admin: integer type questions (own PDF, answers typed in by the admin) ----------
+    let xiAns = [], xiBusy = false;
+    function xiOpen(direct) {
+        const n = xSplit(exam).ints.length;
+        X('xi-title').textContent = n ? 'Update the integer type questions?' : 'Add integer type questions?';
+        X('xi-asktext').textContent = n ? `This paper already has ${n} integer type question${n > 1 ? 's' : ''}. Do you want to change them for the new question paper?`
+            : 'Your question paper is saved. Would you like to add integer type questions to this paper? You will upload their PDF and type in the answers.';
+        X('xi-no').textContent = n ? 'No, keep them' : 'No'; X('xi-yes').textContent = n ? 'Yes, update' : 'Yes, add';
+        X('xi-ask').classList.remove('hidden'); X('xi-form').classList.add('hidden'); X('xi-modal').classList.remove('hidden');
+        if (direct) xiForm(); else X('xi-yes').focus();
+    }
+    function xiClose() { if (!xiBusy) X('xi-modal').classList.add('hidden'); }
+    function xiForm() {
+        xiAns = xSplit(exam).ints.map(k => k ?? '');
+        X('xi-title').textContent = 'Integer type questions (' + xTag + ' paper)';
+        X('xi-file').value = ''; X('xi-fileinfo').textContent = exam.hasIntPdf ? 'Current file: ' + exam.intName + '. Choose a file only to replace it.' : '';
+        X('xi-n').value = xiAns.length || ''; X('xi-start').value = exam.intStart || 1; xiError(''); xiGrid();
+        X('xi-ask').classList.add('hidden'); X('xi-form').classList.remove('hidden');
+    }
+    function xiError(m) { X('xi-err').textContent = m; X('xi-err').classList.toggle('hidden', !m); }
+    const xiCount = () => { const n = Number(X('xi-n').value); return Number.isInteger(n) && n >= 1 && n <= 100 ? n : 0; };
+    function xiGrid() {
+        const s = parseInt(X('xi-start').value) || 1;
+        X('xi-grid').innerHTML = Array.from({ length: xiCount() }, (_, i) => `<label class="flex items-center gap-2 text-[11px] font-semibold text-slate-600">Q${s + i}<input id="xi-a-${i}" value="${xe(xiAns[i])}" oninput="xiAns[${i}] = this.value; this.classList.remove('bad')" autocomplete="off" class="xint ml-auto"></label>`).join('');
+    }
+    async function xiSave() {
+        if (xiBusy) return;
+        const ex = exam, f = X('xi-file').files[0], n = xiCount(), start = Number(X('xi-start').value);
+        if (!f && !ex.hasIntPdf) return xiError('Choose the integer type question PDF.');
+        if (f && !xIsPdf(f)) return xiError('Please choose a PDF file.');
+        if (f && f.size > 4 * 1024 * 1024) return xiError('The PDF can be at most 4 MB.');
+        if (!n) return xiError('Enter the number of integer questions (1 to 100).');
+        if (!(Number.isInteger(start) && start >= 1 && start <= 999)) return xiError('Enter the first question number (1 to 999).');
+        const ints = Array.from({ length: n }, (_, i) => xNum(xiAns[i])), bad = ints.reduce((a, k, i) => k ? a : a.concat(i), []);
+        ints.forEach((k, i) => X('xi-a-' + i).classList.toggle('bad', !k));
+        if (bad.length) { X('xi-a-' + bad[0]).focus(); return xiError('Enter a number as the answer for Q' + bad.slice(0, 5).map(i => start + i).join(', Q') + (bad.length > 5 ? ' and ' + (bad.length - 5) + ' more.' : '.')); }
+        if (f && !xPdfReady()) return;
+        xiError(''); xiBusy = true; X('xi-save').disabled = X('xi-cancel').disabled = true; X('xi-save').textContent = 'Saving...';
+        try {
+            if (f) {
+                const buf = await f.arrayBuffer(), pdf = await pdfjsLib.getDocument({ data: buf.slice(0) }).promise;
+                await api('adminPutPdf', { token: adminToken, id: ex.id + '-int', b64: xB64(buf) });
+                Object.assign(ex, { hasIntPdf: true, intName: f.name, intPages: pdf.numPages });
+            }
+            xJoin(ex, xSplit(ex).mcq, ints); ex.intStart = start; delete ex.intCorrect; delete ex.intNegative; xSave();
+            X('xi-modal').classList.add('hidden'); if (exam === ex) xaRenderFiles();
+            showToast('Integer questions saved', n + ' integer type question' + (n > 1 ? 's' : '') + ' added to the ' + ex.tag + ' paper.');
+        } catch (e) { xiError(e && /server|log in|large|reach/i.test(e.message || '') ? e.message : 'This PDF could not be read or saved.'); }
+        xiBusy = false; X('xi-save').disabled = X('xi-cancel').disabled = false; X('xi-save').textContent = 'Save Integer Questions';
+    }
+    function xiRemove() {
+        if (!confirm('Remove the integer type questions and their answers from the ' + xTag + ' paper?')) return;
+        xJoin(exam, xSplit(exam).mcq, []); ['hasIntPdf', 'intName', 'intPages', 'intStart'].forEach(k => delete exam[k]); xSave(); xaRenderFiles();
+        showToast('Integer questions removed', 'The multiple-choice questions are unchanged.');
     }
     // Reads text lines out of a pdf.js text layer (items grouped by vertical position)
     function xPdfLines(items) {
@@ -1795,17 +1898,17 @@
             const pdf = await pdfjsLib.getDocument({ data: await f.arrayBuffer() }).promise; let text = '';
             for (let p = 1; p <= pdf.numPages; p++) text += xPdfLines((await (await pdf.getPage(p)).getTextContent()).items) + '\n';
             const key = parseKeyText(text); ex.keyName = f.name;
-            if (key.length) ex.key = key;
+            if (key.length) xJoin(ex, key, xSplit(ex).ints);
             xSave(); if (exam === ex) xaRenderFiles();
             if (key.length) showToast('Answer key read', key.length + ' answers found. Please check them below.');
             else showToast('Could not read answers', 'No answers like "1. A" found (a scanned PDF?). Enter the number of questions and set answers below.', true);
         } catch (e) { showToast('Upload failed', 'This PDF could not be read.', true); }
     }
-    function xaSetKey(i, v) { exam.key[i] = v || null; xSave(); xaRenderFiles(); }
+    function xaSetKey(i, v) { const { mcq, ints } = xSplit(exam); mcq[i] = v || null; xJoin(exam, mcq, ints); xSave(); xaRenderFiles(); }
     function xaApplyN() {
         const n = parseInt(X('x-nq').value);
         if (!(n >= 1 && n <= 300)) return showToast('Check number', 'Enter a number between 1 and 300.', true);
-        exam.key = Array.from({ length: n }, (_, i) => exam.key[i] || null); xSave(); xaRenderFiles();
+        const { mcq, ints } = xSplit(exam); xJoin(exam, Array.from({ length: n }, (_, i) => mcq[i] || null), ints); xSave(); xaRenderFiles();
     }
 
     // ---------- Admin: results ----------
@@ -1845,30 +1948,31 @@
         if (r.status === 'done') return xMessage('Test already submitted', 'You have already completed "' + r.title + '". Results are shown on the home page.', r.result);
         if (r.status === 'closed') return xMessage('No exam available', 'There is no exam open right now. Please check with your teacher.');
         const m = r.meta; xTag = m.tag;
-        exam = { id: m.examId, tag: m.tag, title: m.title, duration: m.duration, correct: m.correct, negative: m.negative, mi: m.mi, ngi: m.ngi, types: m.types || [], key: new Array(m.n).fill(''), pdfPages: m.pages };
+        exam = { id: m.examId, tag: m.tag, title: m.title, duration: m.duration, correct: m.correct, negative: m.negative, mi: m.mi, ngi: m.ngi, types: m.types || [], key: new Array(m.n).fill(''), pdfPages: m.pages, intPages: m.intPages || 0, intStart: m.intStart || 1 };
         if (r.status === 'resume') { xSess = { sid: xStudent.exam_id, end: Date.now() + r.remaining, ans: r.ans || {} }; return xsRun(); }
         xBuildInstr(); X('i-agree').checked = false; X('i-start').disabled = true; showExamView('instr');
     }
     // Instructions are generated from the marks, negative marking, time and paper the admin has set right now
     function xBuildInstr() {
-        const n = exam.key.length, m = exam.correct, g = exam.negative, f = v => +v.toFixed(2);
+        const n = exam.key.length, m = exam.correct, g = exam.negative, f = v => +v.toFixed(2), ni = xSplit(exam).ints.length;
         xInstrSnap = [m, g, exam.duration, n, exam.mi, exam.ngi, (exam.types || []).join('')].join('|');
         X('i-title').textContent = exam.title + ' (' + xTag + ')'; X('i-student').textContent = xStudent.student_name + ' (' + xStudent.exam_id + ')';
         const cell = (v, l, c) => `<div class="rounded-lg border border-slate-200 bg-slate-50 p-2"><div class="font-bold ${c || 'text-slate-900'}">${v}</div><div class="text-[10px] text-slate-500">${l}</div></div>`;
         X('i-scheme').innerHTML = cell(n, 'Questions') + cell(exam.duration + ' min', 'Time') + cell(f(n * m), 'Total marks')
             + cell('+' + m, 'Each correct', 'text-emerald-700') + cell(g > 0 ? '-' + g : '0', 'Each wrong', g > 0 ? 'text-rose-600' : '') + cell('0', 'Unanswered');
         X('i-list').innerHTML = [
-            `This test has <b>${n}</b> multiple-choice questions (question paper: ${exam.pdfPages} page(s)) and must be finished in <b>${exam.duration} minutes</b>.`,
+            `This test has ${ni ? `<b>${n}</b> questions: <b>${n - ni}</b> multiple-choice and <b>${ni}</b> integer type` : `<b>${n}</b> multiple-choice questions`} (question paper: ${exam.pdfPages + exam.intPages} page(s)) and must be finished in <b>${exam.duration} minutes</b>.`,
             `Each correct answer gives <b>+${m}</b> mark(s). Total marks = ${n} questions &times; ${m} = <b>${f(n * m)}</b>.`,
             g > 0 ? `Each wrong answer deducts <b>${g}</b> mark(s) (negative marking). If every answer were wrong you would lose ${n} &times; ${g} = <b>${f(n * g)}</b> marks. Your score = marks for correct answers minus negative marks.`
                   : 'There is <b>no negative marking</b>: wrong answers do not reduce your score.',
             'Questions you leave unanswered get zero marks and no negative marking.',
             'The timer starts when you click Start Test and cannot be paused.',
             'The question paper is shown as a PDF. Scroll through it and mark your answers in the Answer Sheet by tapping A, B, C or D next to the question number.',
+            ni ? 'Integer type questions come after the multiple-choice questions. Type the number for each one in the Answer Sheet; use the &plusmn; button for a negative answer and empty the box to clear it.' : '',
             'Tap the same option again to clear an answer. Your answers are saved as you go.',
             'If your browser closes, log in again to resume. The timer keeps running.',
             'The test submits automatically when time is over. You can also click Submit Test when finished; submitted answers cannot be changed.'
-        ].map(t => `<li>${t}</li>`).join('');
+        ].filter(Boolean).map(t => `<li>${t}</li>`).join('');
     }
     function xsLeave() { xStudent = null; studentToken = ''; showExamView('choose'); }
     async function xsStart() {
@@ -1876,7 +1980,7 @@
         try {
             const r = await api('studentStart', { token: studentToken, snap: xInstrSnap });
             if (r.changed) {
-                const m = r.meta; Object.assign(exam, { title: m.title, duration: m.duration, correct: m.correct, negative: m.negative, mi: m.mi, ngi: m.ngi, types: m.types || [], key: new Array(m.n).fill(''), pdfPages: m.pages });
+                const m = r.meta; Object.assign(exam, { title: m.title, duration: m.duration, correct: m.correct, negative: m.negative, mi: m.mi, ngi: m.ngi, types: m.types || [], key: new Array(m.n).fill(''), pdfPages: m.pages, intPages: m.intPages || 0, intStart: m.intStart || 1 });
                 xBuildInstr(); X('i-agree').checked = false;
                 return showToast('Instructions updated', 'The marking scheme or time was changed by the admin. Please read the instructions again.', true);
             }
@@ -1900,25 +2004,37 @@
         const box = X('t-pdf'), id = exam.id; box.innerHTML = '<p class="text-xs text-slate-600 p-4">Loading question paper...</p>';
         try {
             if (typeof pdfjsLib === 'undefined') throw new Error('reader');
-            const r = await api('studentPdf', { token: studentToken }), bin = atob(r.b64), buf = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) buf[k] = bin.charCodeAt(k);
-            const pdf = await pdfjsLib.getDocument({ data: buf.slice(0) }).promise; box.innerHTML = '';
+            const load = async part => {
+                const r = await api('studentPdf', { token: studentToken, part }), bin = atob(r.b64), buf = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) buf[k] = bin.charCodeAt(k);
+                return pdfjsLib.getDocument({ data: buf }).promise;
+            };
+            const hasInt = xSplit(exam).ints.length > 0, pdfs = await Promise.all(hasInt ? [load('main'), load('int')] : [load('main')]); box.innerHTML = '';
             const w = Math.min((box.clientWidth || 700) - 24, 900), dpr = Math.min(window.devicePixelRatio || 1, 2);
-            for (let p = 1; p <= pdf.numPages; p++) {
-                if (!xSess) return;
-                const page = await pdf.getPage(p), v = page.getViewport({ scale: w / page.getViewport({ scale: 1 }).width * dpr });
-                const c = document.createElement('canvas'); c.width = v.width; c.height = v.height; c.style.width = v.width / dpr + 'px'; c.style.height = v.height / dpr + 'px'; c.className = 'mx-auto mb-3 bg-white shadow rounded';
-                box.appendChild(c); await page.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
+            for (const [k, pdf] of pdfs.entries()) {
+                if (hasInt) box.insertAdjacentHTML('beforeend', `<h4 class="mx-auto mb-3 max-w-[900px] text-sm font-bold text-slate-800">${k ? 'Integer Type Questions' : 'Multiple-Choice Questions'}</h4>`);
+                for (let p = 1; p <= pdf.numPages; p++) {
+                    if (!xSess) return;
+                    const page = await pdf.getPage(p), v = page.getViewport({ scale: w / page.getViewport({ scale: 1 }).width * dpr });
+                    const c = document.createElement('canvas'); c.width = v.width; c.height = v.height; c.style.width = v.width / dpr + 'px'; c.style.height = v.height / dpr + 'px'; c.className = 'mx-auto mb-3 bg-white shadow rounded';
+                    box.appendChild(c); await page.render({ canvasContext: c.getContext('2d'), viewport: v }).promise;
+                }
             }
         } catch (e) { box.innerHTML = '<p class="p-4 text-sm text-rose-600">The question paper could not be loaded. Please tell your teacher. (Check your internet connection and reload the page.)</p>'; }
     }
     let xSaveT = null, xSubmitting = false, xBlockUntil = 0;
     function xsBuildSheet() {
-        X('t-sheet').innerHTML = exam.key.map((_, i) => `<div id="xr-${i}" class="flex items-center gap-2 py-1"><span id="xn-${i}" class="w-8 text-xs font-bold text-slate-500">${i + 1}</span>${[0, 1, 2, 3].map(j => `<button onclick="xsPick(${i},${j})" class="xbub">${'ABCD'[j]}</button>`).join('')}</div>`).join('');
+        const nm = xSplit(exam).mcq.length, hasInt = nm < exam.key.length, head = t => `<h5 class="text-[11px] font-bold text-slate-900 pt-2 pb-1">${t}</h5>`;
+        X('t-inthint').classList.toggle('hidden', !hasInt);
+        const mcqRow = i => `<div id="xr-${i}" class="flex items-center gap-2 py-1"><span id="xn-${i}" class="w-8 text-xs font-bold text-slate-500">${i + 1}</span>${[0, 1, 2, 3].map(j => `<button onclick="xsPick(${i},${j})" class="xbub">${'ABCD'[j]}</button>`).join('')}</div>`;
+        const intRow = i => { const q = exam.intStart + i - nm; return `<div id="xr-${i}" class="flex items-center gap-2 py-1"><span id="xn-${i}" class="w-8 text-xs font-bold text-slate-500">${q}</span><input id="xv-${i}" value="${xe(xSess.ans[i])}" oninput="xsType(${i})" inputmode="decimal" maxlength="13" autocomplete="off" placeholder="Number" aria-label="Answer to integer question ${q}" class="xint"><button onclick="xsNeg(${i})" aria-label="Change sign for integer question ${q}" class="xbub">&plusmn;</button></div>`; };
+        X('t-sheet').innerHTML = exam.key.map((_, i) => (hasInt && i === 0 && nm ? head('Multiple-Choice Questions') : '') + (i === nm ? head('Integer Type Questions') : '') + (i < nm ? mcqRow(i) : intRow(i))).join('');
         exam.key.forEach((_, i) => xsPaint(i)); xsCount();
     }
     function xsPaint(i) {
         const a = xSess.ans[i];
-        X('xr-' + i).querySelectorAll('button').forEach((b, j) => b.classList.toggle('sel', a === j));
+        const box = X('xv-' + i);
+        if (box) { box.classList.toggle('sel', a !== undefined); box.classList.toggle('bad', a === undefined && !/^[-+]?$/.test(box.value.trim())); }
+        else X('xr-' + i).querySelectorAll('button').forEach((b, j) => b.classList.toggle('sel', a === j));
         X('xn-' + i).className = 'w-8 text-xs font-bold ' + (a !== undefined ? 'text-emerald-600' : 'text-slate-500');
     }
     function xsCount() { X('t-count').textContent = Object.keys(xSess.ans).length + ' of ' + exam.key.length + ' answered'; }
@@ -1926,6 +2042,11 @@
         if (xSess.ans[i] === j) delete xSess.ans[i]; else xSess.ans[i] = j;
         xsPaint(i); xsCount(); clearTimeout(xSaveT); xSaveT = setTimeout(xsPush, 800);
     }
+    function xsType(i) {   // integer type answer; anything that is not a number is marked red and not counted
+        const v = xNum(X('xv-' + i).value); if (v) xSess.ans[i] = v; else delete xSess.ans[i];
+        xsPaint(i); xsCount(); clearTimeout(xSaveT); xSaveT = setTimeout(xsPush, 800);
+    }
+    function xsNeg(i) { const b = X('xv-' + i), v = b.value.trim(); b.value = v[0] === '-' ? v.slice(1) : '-' + v; b.focus(); xsType(i); }
     async function xsPush() { if (!xSess) return; try { await api('studentSave', { token: studentToken, ans: xSess.ans }); } catch (e) {} }
 
     async function xsSubmit(auto) {

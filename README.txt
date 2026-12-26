@@ -38,4 +38,5 @@ FIRST LOGIN
 
 LIMITS
   - Question paper PDF: up to about 4 MB (Netlify function request limit).
-  - Answers are A-D multiple choice only.
+  - Answers are A-D multiple choice, plus optional integer type questions. After you upload the question
+    paper you are asked whether to add them; they use a second PDF (also up to 4 MB) and you type the answers.

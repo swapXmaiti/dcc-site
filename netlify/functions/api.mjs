@@ -26,7 +26,7 @@ export function makeApi(store) {
   // Each question is either multiple choice (key "A"-"D") or integer type (types[i] === "I", key is a number such as "12", "-3" or "2.5")
   const isInt = (ex, i) => (ex.types || [])[i] === "I";
   const intMarks = ex => ({ mi: ex.intCorrect ?? ex.correct, ngi: ex.intNegative ?? ex.negative });
-  const metaOf = ex => ({ examId: ex.id, tag: ex.tag, title: ex.title, duration: ex.duration, correct: ex.correct, negative: ex.negative, ...intMarks(ex), n: ex.key.length, pages: ex.pdfPages, types: ex.key.map((_, i) => isInt(ex, i) ? "I" : "M") });
+  const metaOf = ex => ({ examId: ex.id, tag: ex.tag, title: ex.title, duration: ex.duration, correct: ex.correct, negative: ex.negative, ...intMarks(ex), n: ex.key.length, pages: ex.pdfPages, intPages: ex.intPages || 0, intStart: ex.intStart || 1, types: ex.key.map((_, i) => isInt(ex, i) ? "I" : "M") });
   const NUM = /^-?\d{1,7}(\.\d{1,4})?$/;
   const cleanAns = (ans, ex) => { const o = {}, n = ex.key.length; Object.keys(ans || {}).forEach(k => { const i = +k, v = ans[k]; if (!Number.isInteger(i) || i < 0 || i >= n) return;
     if (isInt(ex, i)) { const t = String(v ?? "").trim(); if (NUM.test(t)) o[i] = t; } else if ([0, 1, 2, 3].includes(v)) o[i] = v; }); return o; };
@@ -83,7 +83,7 @@ export function makeApi(store) {
       if (b.sid) { await store.delete(`res:${id}:${enc(b.sid)}`); return {}; }
       for (const k of await keys(`res:${id}:`)) await store.delete(k);
       for (const k of await keys("sess:")) { const s = await J(k); if (s && s.examId === id) await store.delete(k); }
-      if (!b.keepPdf) await store.delete("pdf:" + id);
+      if (!b.keepPdf) { await store.delete("pdf:" + id); await store.delete("pdf:" + id + "-int"); }
       return {};
     },
     async form(b) {
@@ -134,7 +134,7 @@ export function makeApi(store) {
     async studentPdf(b) {
       const p = student(b), ex = (await J("exams", {}))[p.tag], sess = await J(`sess:${enc(p.sid)}`);
       if (!ex || !sess || sess.examId !== ex.id) throw new Err("Start the test first.");
-      const b64 = await store.get("pdf:" + ex.id); if (!b64) throw new Err("The question paper is not available.", 404); return { b64 };
+      const b64 = await store.get("pdf:" + ex.id + (b.part === "int" ? "-int" : "")); if (!b64) throw new Err("The question paper is not available.", 404); return { b64 };
     },
     async studentSubmit(b) {
       const p = student(b), ex = (await J("exams", {}))[p.tag]; if (!ex) throw new Err("Exam not found.");
